@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>感謝聚議程排排看</title>
+<meta name="claude:search" content="一個用來一起討論活動議程的工具。左邊是點子池，每張卡片標示投票得到的圓點數；把點子加進右邊的時間軸，設定每段分鐘數，頁面會自動算出每段的開始與結束時間、總長度是否超過目標。也有檢核清單、待確認問題，以及複製議程文字的按鈕。像會議議程規劃板或時間表排程器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#1d1a16);--paper:light-dark(#fffaf1,#2a2621);--ink:light-dark(#2b2620,#f1ebe0);--mute:light-dark(#7a6f62,#b3a897);--line:light-dark(#e6dccb,#3d372f);--kraft:light-dark(#efc79a,#6b4d2e);--pink:light-dark(#f7d3c7,#5b3a33);--yellow:light-dark(#f7e2a3,#5a4b22);--dot:#8a4fd3;--green:light-dark(#2f8a4c,#6fcf8c);--red:light-dark(#c8432e,#ff8a72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
+.num{font-family:Fredoka,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--kraft);padding:22px 16px 18px}
+header .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;margin:0;font-weight:900}
+header p{margin:6px 0 0;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.ctrl label{display:grid;font-size:13px;font-weight:700;gap:3px}
+.ctrl input,.ctrl select{height:44px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);padding:0 10px;font-size:16px}
+.ctrl input[type=number]{width:96px}
+.btn{height:44px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);padding:0 14px;font-weight:700;font-size:15px}
+.btn.dark{background:var(--ink);color:var(--paper)}
+</style>
+<header><div class="in">
+  <div><h1>感謝聚議程排排看</h1><p>點子與票數來自 12/19 的夢想發想海報（共 56 點）。把點子加進時間軸，一起決定順序和長度。</p></div>
+  <div class="ctrl">
+    <label>開始時間<input type="time" id="start" value="14:00"></label>
+    <label>目標長度（分鐘）<input type="number" id="target" value="180" min="30" step="10"></label>
+    <button class="btn" id="undo" type="button">復原</button>
+    <button class="btn dark" id="copy" type="button">複製議程</button>
+  </div>
+</div></header>
+
+<style>
+.meter{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:2px solid var(--line)}
+.meter .in{max-width:1240px;margin:auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bar{flex:1 1 260px;height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex}
+.bar span{height:100%;border-right:2px solid var(--paper)}
+.mt{font-size:15px;font-weight:700}
+.mt.over{color:var(--red)}
+</style>
+<div class="meter"><div class="in"><div class="bar" id="bar"></div><div class="mt" id="mt"></div></div></div>
+
+<style>
+main{max-width:1240px;margin:auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#poolCol{order:2}}
+h2{font-size:22px;margin:0 0 4px;font-weight:900}
+.sub{font-size:14px;color:var(--mute);margin:0 0 12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.chip{min-height:44px;border:2px dashed var(--mute);border-radius:22px;background:transparent;padding:0 14px;font-size:14px;font-weight:700}
+.tog{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--dot)}
+.grp{border-radius:14px;padding:12px;margin-bottom:12px}
+.grp h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.grp h3 small{font-weight:500;color:var(--mute);font-size:13px}
+.idea{display:flex;gap:10px;align-items:center;background:var(--paper);border-radius:10px;padding:6px 6px 6px 12px;margin-top:6px;box-shadow:0 1px 0 var(--line)}
+.idea.used{opacity:.5}
+.idea .t{flex:1;font-size:15px;line-height:1.45}
+.idea .t em{font-style:normal;font-size:12px;color:var(--green);font-weight:700;margin-left:6px}
+.dots{display:inline-flex;gap:3px;flex:none}
+.dots i{width:11px;height:11px;border-radius:50%;background:var(--dot)}
+.zero{font-size:12px;color:var(--mute);flex:none}
+.add{width:44px;height:44px;flex:none;border-radius:10px;border:2px solid var(--ink);background:transparent;font-size:22px;font-weight:700;line-height:1}
+.target{font-size:14px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--paper);border:2px solid var(--dot)}
+.target b{color:var(--dot)}
+</style>
+<main>
+<section id="poolCol">
+  <h2>點子池</h2>
+  <p class="sub">紫點 = 得票數。按「＋」加進右邊選中的段落；沒有選段落時，會自己變成新的一段。</p>
+  <p class="target" id="tgt"></p>
+  <div class="tools">
+    <label class="tog"><input type="checkbox" id="onlyVoted">只看有票的</label>
+    <label class="tog"><input type="checkbox" id="byVotes">依票數排序</label>
+  </div>
+  <div id="pool"></div>
+</section>
+
+<style>
+.blk{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;position:relative}
+.blk.sel{border-color:var(--dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--dot) 25%,transparent)}
+.blk .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.blk .time{font-size:15px;font-weight:600;color:var(--mute);width:104px;flex:none}
+.blk .name{flex:1 1 160px;font-size:17px;font-weight:700;border:0;border-bottom:2px dashed var(--line);background:transparent;padding:6px 2px;min-height:44px}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:transparent;font-weight:700}
+.step input{width:62px;height:44px;text-align:center;border:2px solid var(--line);border-radius:10px;background:transparent;font-size:16px}
+.step span{font-size:13px;color:var(--mute)}
+.blk ul{list-style:none;margin:8px 0 0;padding:0}
+.blk li{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0 4px 10px;border-left:4px solid var(--dot)}
+.blk li span{flex:1}
+.x{width:36px;height:36px;border:0;background:transparent;color:var(--mute);font-size:18px;border-radius:8px}
+.blk textarea{width:100%;margin-top:8px;border:2px solid var(--line);border-radius:10px;background:transparent;padding:8px;font-size:16px;min-height:44px;resize:vertical}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.acts button{min-height:40px;border:2px solid var(--line);border-radius:10px;background:transparent;padding:0 12px;font-size:14px;font-weight:700}
+.acts .pick{border-color:var(--dot);color:var(--dot)}
+.empty{border:2px dashed var(--mute);border-radius:14px;padding:26px 16px;text-align:center;color:var(--mute)}
+.chk{margin-top:22px;background:var(--yellow);border-radius:14px;padding:14px}
+.chk h3{margin:0 0 6px;font-size:17px}
+.chk label{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:6px 0;min-height:36px}
+.chk input{width:20px;height:20px;margin-top:3px;accent-color:var(--dot);flex:none}
+.chk p{font-size:14px;margin:4px 0}
+.chk textarea{width:100%;border:2px solid var(--kraft);border-radius:10px;background:var(--paper);padding:8px;font-size:16px;min-height:44px;margin-bottom:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:22px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.ta{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ta.on{display:flex}
+.ta div{background:var(--paper);border-radius:14px;padding:14px;width:min(560px,100%)}
+.ta textarea{width:100%;height:50vh;font-size:14px;border:2px solid var(--line);border-radius:10px;padding:8px;background:transparent}
+</style>
+<section>
+  <h2>時間軸</h2>
+  <p class="sub">點一下段落就會選中它（紫框），之後加的點子會放進這一段。段落名稱和備註都可以直接改。</p>
+  <div class="tools" id="quick"></div>
+  <div id="tl"></div>
+
+  <div class="chk">
+    <h3>檢核：這份議程有照顧到嗎？</h3>
+    <div id="checks"></div>
+    <h3 style="margin-top:12px">待團隊確認</h3>
+    <div id="qs"></div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="ta" id="ta"><div><p style="margin:0 0 8px;font-weight:700">議程文字（瀏覽器不讓我直接複製時，請手動全選複製）</p><textarea id="taText" readonly></textarea><button class="btn" id="taClose" type="button" style="margin-top:8px">關閉</button></div></div>
+
+<script>
+{
+const G=[
+ {g:'1. 身心靠岸的開場 Check-in',c:'--kraft',items:[['肢體活動',2],['比手劃腳接龍',1],['顏色很多的遊戲',1],['靜心冥想打開彼此、冥想泡泡 landing',0],['情緒或身體減壓',0]]},
+ {g:'2. 互相看見的年度感謝',c:'--pink',items:[['志工年度回顧（讓他們感到 cared）',5],['每人分享今年在 GP 印象深刻的事',2],['志工互相感謝：寫小卡、匿名網站留言',2],['有趣且創新的頒獎',2],['投票：從過去到現在的活動',1],['照片庫拼貼，票選最搞笑',1],['照片拼圖尋寶遊戲',0],['時數較多的志工分享今年專案經驗',0]]},
+ {g:'3. 深度聆聽的故事對話',c:'--yellow',items:[['真人圖書館 × Open Space，志工分享個人故事',3],['分享感動、擔憂、困擾的事（2–4 人或 1 對 1）',1],['更多藝術形式的分享，如影片',0],['生態村短分享',0]]},
+ {g:'4. 邊玩邊學的合作行動',c:'--kraft',items:[['用遊戲教大家報帳',4],['帶不要但可用的東西來交換',3],['分組合作競賽、團體交流',0],['輕鬆聊天，一起寫春聯或拓印',0]]},
+ {g:'5. 共創明年的集體夢想',c:'--pink',items:[['與參與者集體共同創作',2],['文字雲、Dreamball，發想明年的任務',0],['每人對明年 GP 做的事的想像',0],['Wish board／Open Space 互動',0],['一人想一句話，做成一首歌',0],['眾生大會，扮演萬物、生物',0]]},
+ {g:'目標相關的環節',c:'--yellow',items:[['每人至少認識一位新朋友',2],['資深志工認識新志工，老帶新',2],['志工彼此深度交流',1],['清楚志工角色、IDEAL 對應志工',2],['和其他國家 GP 連結',2],['成為資深志工／累積時數後有的機會',1],['連結更多社會相關議題',1],['行政志工、Job Web 介紹',0],['邀請未來志工分享會的主講者',0],['邀請 GP 合作對象加入，互相認識',0]]},
+ {g:'空間、音樂與餐飲（可掛在任一段）',c:'--kraft',items:[['不同環節有不同 BGM',3],['不同形式的自然元素：聲音、物件',2],['坐在地上看見彼此，中央放分享小物',1],['氣候、減塑、海洋議題 dress code',1],['好吃的食物',1],['本土文化：食物、議題、地方特色',1],['I 人友善空間，E 人也可以盡興',0],['放鬆的空間：黃光、精油、抱枕',0],['無咖啡因飲品：康普茶、麥茶、桂花釀',0],['Eric 草莓冰沙',0]]}
+];
+const IDEAS=[];G.forEach((g,gi)=>g.items.forEach((it,k)=>IDEAS.push({id:'i'+gi+'_'+k,t:it[0],v:it[1],g:gi})));
+const BY=Object.fromEntries(IDEAS.map(x=>[x.id,x]));
+const QUICK=[['報到入場',15],['開場說明',10],['中場休息',10],['茶點交流',30],['合照',10],['收尾與回饋',10]];
+const CHECKS=['北中南各至少 15 位志工（1 點）','整場 3 小時內完成','一對多講話每段 ≤ 5 分鐘，改分組或站位表態（3 點）','盡量電子化：證書、遊戲道具（2 點）','提問用 Slido','體驗目標：志工感到被在乎、有影響力','理性目標：看懂角色，找到下一步'];
+const QS=['結束時最希望志工帶走「被感謝」，還是「明年願意投入」？','「3hr+1」是 3 小時活動加 1 小時茶點交流嗎？','日期、場地、預算是否已定？','哪些環節非做不可？'];
+const COLORS=['#8a4fd3','#e08a3c','#3f9bc4','#4fa35f','#d0587e','#b3912f','#6a7fd1','#c0613e'];
+const KEY='gp-agenda-2027-v1';
+let S={start:'14:00',target:180,blocks:[],sel:null,checks:{},qs:{},onlyVoted:false,byVotes:false,n:1};
+const hist=[];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function push(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
+function load(d){if(d&&Array.isArray(d.blocks))S=Object.assign(S,d)}
+const hot=window.claude?.hot;
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+function start(d){load(saved);if(d&&d.blocks)load(d);render()}
+hot?.snapshot?.(()=>S);
+const toMin=t=>{const[a,b]=(t||'00:00').split(':').map(Number);return a*60+(b||0)};
+const fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const used=()=>{const u={};S.blocks.forEach(b=>b.ideas.forEach(i=>u[i]=b.name));return u};
+const total=()=>S.blocks.reduce((a,b)=>a+(+b.min||0),0);
+function newBlock(name,min,ideas){const b={id:'b'+(S.n++),name,min,ideas:ideas||[],note:''};S.blocks.push(b);return b}
+
+function renderPool(){
+  const u=used();
+  $('tgt').innerHTML=S.sel&&S.blocks.find(b=>b.id===S.sel)?`目前加入到：<b>${esc(S.blocks.find(b=>b.id===S.sel).name)}</b>（點段落外的地方或再點一次可取消）`:'目前加入到：<b>新的一段</b>';
+  $('pool').innerHTML=G.map((g,gi)=>{
+    let list=IDEAS.filter(x=>x.g===gi&&(!S.onlyVoted||x.v>0));
+    if(S.byVotes)list=[...list].sort((a,b)=>b.v-a.v);
+    if(!list.length)return'';
+    const sum=g.items.reduce((a,b)=>a+b[1],0);
+    return`<div class="grp" style="background:var(${g.c})"><h3>${esc(g.g)}<small class="num">共 ${sum} 點</small></h3>${list.map(x=>`
+      <div class="idea${u[x.id]?' used':''}"><span class="t">${esc(x.t)}${u[x.id]?`<em>已排入「${esc(u[x.id])}」</em>`:''}</span>
+      ${x.v?`<span class="dots" aria-label="${x.v} 票">${'<i></i>'.repeat(x.v)}</span>`:'<span class="zero">0 票</span>'}
+      <button class="add" type="button" data-add="${x.id}" aria-label="加入 ${esc(x.t)}">＋</button></div>`).join('')}</div>`}).join('');
+}
+function renderTL(){
+  const st=toMin(S.start);let t=st;
+  $('quick').innerHTML=QUICK.map(q=>`<button class="chip" type="button" data-q="${esc(q[0])}" data-m="${q[1]}">＋ ${esc(q[0])}</button>`).join('')+`<button class="chip" type="button" data-q="新段落" data-m="15">＋ 空白段落</button>`;
+  $('tl').innerHTML=S.blocks.length?S.blocks.map((b,i)=>{const a=t;t+=+b.min||0;return`
+   <div class="blk${S.sel===b.id?' sel':''}" data-blk="${b.id}" style="border-left:8px solid ${COLORS[i%COLORS.length]}">
+    <div class="top"><span class="time num">${fmt(a)}–${fmt(t)}</span>
+     <input class="name" data-name="${b.id}" id="n_${b.id}" value="${esc(b.name)}" aria-label="段落名稱">
+     <span class="step"><button type="button" data-d="${b.id}" data-v="-5" aria-label="減 5 分鐘">−5</button><input class="num" type="number" min="0" step="5" data-min="${b.id}" id="m_${b.id}" value="${b.min}" aria-label="分鐘"><button type="button" data-d="${b.id}" data-v="5" aria-label="加 5 分鐘">+5</button><span>分</span></span></div>
+    ${b.ideas.length?`<ul>${b.ideas.map(id=>`<li><span>${esc(BY[id].t)}</span>${BY[id].v?`<span class="dots">${'<i></i>'.repeat(BY[id].v)}</span>`:''}<button class="x" type="button" data-rm="${b.id}|${id}" aria-label="移除">✕</button></li>`).join('')}</ul>`:''}
+    <textarea data-note="${b.id}" id="t_${b.id}" placeholder="備註：誰負責、需要什麼物品、怎麼進行…">${esc(b.note||'')}</textarea>
+    <div class="acts"><button type="button" class="pick" data-pick="${b.id}">${S.sel===b.id?'✓ 選中中':'選這段來加點子'}</button><button type="button" data-up="${b.id}">↑ 上移</button><button type="button" data-dn="${b.id}">↓ 下移</button><button type="button" data-del="${b.id}">刪除段落</button></div>
+   </div>`}).join(''):'<div class="empty">還沒有段落。從左邊點子池按「＋」，或用上面的按鈕加入報到、休息等固定段落。</div>';
+}
+function renderMeter(){
+  const tot=total(),tg=+S.target||180,max=Math.max(tot,tg);
+  $('bar').innerHTML=S.blocks.map((b,i)=>`<span style="width:${(+b.min||0)/max*100}%;background:${COLORS[i%COLORS.length]}" title="${esc(b.name)}"></span>`).join('');
+  const d=tot-tg,st=toMin(S.start);
+  $('mt').className='mt num'+(d>0?' over':'');
+  $('mt').textContent=`已排 ${tot} 分（${Math.floor(tot/60)} 小時 ${tot%60} 分）・${d>0?`超過 ${d} 分`:`還剩 ${-d} 分`}・預計 ${fmt(st+tot)} 結束`;
+}
+function renderChk(){
+  $('checks').innerHTML=CHECKS.map((c,i)=>`<label><input type="checkbox" data-ck="${i}" ${S.checks[i]?'checked':''}>${esc(c)}</label>`).join('');
+  $('qs').innerHTML=QS.map((q,i)=>`<p>${esc(q)}</p><textarea data-qa="${i}" id="q_${i}" placeholder="討論結果…">${esc(S.qs[i]||'')}</textarea>`).join('');
+}
+function render(){$('start').value=S.start;$('target').value=S.target;$('onlyVoted').checked=S.onlyVoted;$('byVotes').checked=S.byVotes;renderPool();renderTL();renderMeter();renderChk();save()}
+function soft(){renderMeter();save();
+  const st=toMin(S.start);let t=st;document.querySelectorAll('.blk .time').forEach((el,i)=>{const a=t;t+=+S.blocks[i].min||0;el.textContent=fmt(a)+'–'+fmt(t)})}
+function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+const find=id=>S.blocks.find(b=>b.id===id);
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button,[data-blk]');if(!el)return;const ds=el.dataset;
+  if(ds.add){push();const x=BY[ds.add];const b=find(S.sel);
+    if(b){if(!b.ideas.includes(x.id))b.ideas.push(x.id);toast('已加入「'+b.name+'」')}
+    else{newBlock(x.t,15,[x.id]);toast('新增一段；想把其他點子合進來，先選中這段')}
+    render();return}
+  if(ds.q){push();const nb=newBlock(ds.q,+ds.m);S.sel=ds.q==='新段落'?nb.id:null;render();return}
+  if(ds.d){push();const b=find(ds.d);b.min=Math.max(0,(+b.min||0)+(+ds.v));$('m_'+b.id).value=b.min;soft();return}
+  if(ds.rm){push();const[bid,id]=ds.rm.split('|');const b=find(bid);b.ideas=b.ideas.filter(i=>i!==id);render();return}
+  if(ds.pick){S.sel=S.sel===ds.pick?null:ds.pick;render();return}
+  if(ds.up||ds.dn){push();const id=ds.up||ds.dn,i=S.blocks.findIndex(b=>b.id===id),j=ds.up?i-1:i+1;if(j<0||j>=S.blocks.length)return;[S.blocks[i],S.blocks[j]]=[S.blocks[j],S.blocks[i]];render();return}
+  if(ds.del){push();S.blocks=S.blocks.filter(b=>b.id!==ds.del);if(S.sel===ds.del)S.sel=null;render();toast('已刪除，可按「復原」');return}
+  if(ds.blk&&e.target.closest('input,textarea,button'))return;
+  if(ds.blk&&S.sel!==ds.blk){S.sel=ds.blk;render()}
+});
+document.addEventListener('input',e=>{const ds=e.target.dataset;
+  if(ds.name){const b=find(ds.name);b.name=e.target.value;save();renderPool();renderMeter()}
+  else if(ds.min){const b=find(ds.min);b.min=Math.max(0,+e.target.value||0);soft()}
+  else if(ds.note){find(ds.note).note=e.target.value;save()}
+  else if(ds.qa){S.qs[ds.qa]=e.target.value;save()}
+});
+document.addEventListener('focusin',e=>{if(e.target.dataset.name||e.target.dataset.min)push()});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.ck){S.checks[t.dataset.ck]=t.checked;save()}
+  else if(t.id==='start'){push();S.start=t.value;render()}
+  else if(t.id==='target'){push();S.target=+t.value||180;render()}
+  else if(t.id==='onlyVoted'){S.onlyVoted=t.checked;render()}
+  else if(t.id==='byVotes'){S.byVotes=t.checked;render()}
+});
+$('undo').onclick=()=>{const p=hist.pop();if(!p){toast('沒有可以復原的');return}S=JSON.parse(p);render();toast('已復原')};
+function text(){const st=toMin(S.start);let t=st;const L=['2026-2027 綠色和平志工感謝聚 議程草案',`總長 ${total()} 分鐘（目標 ${S.target} 分鐘）`,''];
+  S.blocks.forEach(b=>{const a=t;t+=+b.min||0;L.push(`${fmt(a)}–${fmt(t)}（${b.min} 分）${b.name}`);b.ideas.forEach(i=>L.push(`　・${BY[i].t}（${BY[i].v} 票）`));if(b.note)L.push('　備註：'+b.note)});
+  const q=QS.map((x,i)=>S.qs[i]?`・${x}\n　→ ${S.qs[i]}`:'').filter(Boolean);if(q.length)L.push('','待確認事項',...q);return L.join('\n')}
+$('copy').onclick=async()=>{const s=text();try{await navigator.clipboard.writeText(s);toast('已複製議程文字')}catch(err){$('taText').value=s;$('ta').classList.add('on');$('taText').select()}};
+$('taClose').onclick=()=>$('ta').classList.remove('on');
+addEventListener('claude:export',e=>e.detail.setRows?.('#tl',S.blocks.map(b=>({段落:b.name,分鐘:String(b.min),點子:b.ideas.map(i=>BY[i].t).join('、'),備註:b.note||''}))));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
